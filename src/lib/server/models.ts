@@ -15,6 +15,7 @@ const STATIC: Row[] = [
   ["openai/gpt-4o-mini", "OpenAI", 128000, true, false, true, 0.15, 0.6],
   ["openai/gpt-4o", "OpenAI", 128000, true, true, true, 2.5, 10.0],
   ["anthropic/claude-sonnet-4-20250514", "Anthropic", 200000, true, true, true, 3.0, 15.0],
+  ["google/gemini-3.5-flash-lite", "Google Gemini", 1048576, true, true, true, 0.1, 0.4],
   ["google/gemini-2.5-flash", "Google Gemini", 1048576, true, true, true, 0.15, 0.6],
   ["MiniMaxAI/MiniMax-M3", "Nebius", 1048576, true, true, false, 0.3, 1.2],
   ["deepseek-ai/DeepSeek-V4-Flash-0731", "Nebius", 1024000, true, true, false, 0.14, 0.28],
@@ -172,7 +173,7 @@ export type MastraResolvedModel =
 
 function configuredCloudFallbacks(): string[] {
   const out: string[] = [];
-  if (keys.gemini()) out.push("google/gemini-2.5-flash");
+  if (keys.gemini()) out.push("google/gemini-3.5-flash-lite");
   if (keys.openai()) out.push("openai/gpt-4o-mini");
   if (keys.nebius()) out.push("MiniMaxAI/MiniMax-M3");
   if (keys.anthropic()) out.push("anthropic/claude-sonnet-4-20250514");
@@ -352,7 +353,7 @@ export async function callTextModel(opts: {
     if (candidate.startsWith("google/") && keys.gemini()) {
       try {
         const gKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY || "";
-        const gModel = candidate.slice("google/".length) || "gemini-2.5-flash";
+        const gModel = candidate.slice("google/".length) || "gemini-3.5-flash-lite";
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gModel)}:generateContent?key=${encodeURIComponent(gKey)}`,
           {

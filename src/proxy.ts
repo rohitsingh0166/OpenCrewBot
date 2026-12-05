@@ -17,6 +17,8 @@ function allowedHosts(): Set<string> {
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
+  const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME?.trim().toLowerCase();
+  if (renderHost) extra.push(renderHost);
   return new Set([...LOCAL_HOSTS, ...extra]);
 }
 
