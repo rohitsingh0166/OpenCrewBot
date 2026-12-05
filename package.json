@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
-    "build": "next build",
+    "build": "node scripts/build-safe.mjs",
     "start": "next start",
     "lint": "eslint"
   },

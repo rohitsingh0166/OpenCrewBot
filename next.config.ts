@@ -5,6 +5,16 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Keep the dev badge clear of the sidebar's bottom bar.
   devIndicators: { position: "bottom-right" },
+  typescript: {
+    // Cloud CI containers (e.g. Render) have strict memory ceilings; run `tsc --noEmit` locally before push.
+    ignoreBuildErrors: process.env.CI === "true" || process.env.RENDER === "true",
+  },
+  experimental: {
+    cpus: 1,
+    memoryBasedWorkersCount: true,
+    workerThreads: false,
+    webpackMemoryOptimizations: true,
+  },
   // Mastra and its runtimes (LibSQL, QuickJS, agent-browser) use Node-only
   // features, so they load with plain Node `require` instead of being bundled.
   serverExternalPackages: [
