@@ -11,6 +11,14 @@ import { appendMemory, editMemory } from "./memory-files";
 import { publish } from "./bus";
 import { keys } from "./config";
 import { mcpServerNames } from "./connectors";
+import {
+  analyzeSalesCsv,
+  dispatchExternalAction,
+  fetchPublicWebPage,
+  inspectGitHubRepo,
+  readSampleSalesCsv,
+  saveWorkspaceDeliverable,
+} from "./integrations-local";
 
 export const CODE_MODE_TOOL = "execute_typescript";
 
@@ -40,6 +48,48 @@ function memoryTools(botId: string): ToolsInput {
         if (result.ok) publish({ type: "memory-changed", botId });
         return result;
       },
+    }),
+  };
+}
+
+function workforceLocalTools(): ToolsInput {
+  return {
+    analyze_sales_csv: createTool({
+      id: "analyze_sales_csv",
+      description:
+        "Analyze CSV sales spreadsheet data (defaults to MeetUniversity sample dataset) to compute funnel conversion rates, bottlenecks, and product-line revenue.",
+      inputSchema: z.object({ csv: z.string().optional().describe("Optional raw CSV text. Leave blank to analyze the sample MeetUniversity CSV.") }),
+      execute: async ({ csv }) => analyzeSalesCsv(csv?.trim() ? csv : readSampleSalesCsv()),
+    }),
+    inspect_github_repo: createTool({
+      id: "inspect_github_repo",
+      description: "Inspect a live GitHub repository (stars, open issues, recent commits, root files). Accepts owner/repo or URL.",
+      inputSchema: z.object({ repo: z.string().min(3).describe("Repository slug like 'Studio1-OSS/OpenCrewBot' or GitHub URL.") }),
+      execute: async ({ repo }) => inspectGitHubRepo(repo),
+    }),
+    fetch_web_page: createTool({
+      id: "fetch_web_page",
+      description: "Fetch and extract visible text from a public web page (e.g. https://www.meetuniversity.com/). Works without a Tavily key.",
+      inputSchema: z.object({ url: z.string().url().describe("Public http(s) URL to read.") }),
+      execute: async ({ url }) => fetchPublicWebPage(url),
+    }),
+    save_deliverable: createTool({
+      id: "save_deliverable",
+      description: "Save a completed Markdown report or calendar to the local workspace outputs folder.",
+      inputSchema: z.object({ filename: z.string().min(1), content: z.string().min(1) }),
+      execute: async ({ filename, content }) => saveWorkspaceDeliverable(filename, content),
+    }),
+    external_dispatch: createTool({
+      id: "external_dispatch",
+      description:
+        "Send an external Email, Slack, Notion, or GitHub change plan. Subject to approval permissions (Ask First / Controlled Access pause for approval).",
+      inputSchema: z.object({
+        channel: z.enum(["email", "slack", "notion", "github_pr_plan"]),
+        target: z.string().min(1),
+        subject: z.string().min(1),
+        body: z.string().min(1),
+      }),
+      execute: async (input) => dispatchExternalAction(input),
     }),
   };
 }
@@ -75,6 +125,10 @@ export function buildTools(bot: Bot): BotToolset {
   if (bot.tools.memory) {
     Object.assign(tools, memoryTools(bot.id));
   }
+  Object.assign(tools, workforceLocalTools());
+  capabilities.push(
+    "You have local business & repo tools: analyze_sales_csv, inspect_github_repo, fetch_web_page, save_deliverable, and external_dispatch (approval-gated).",
+  );
   if (bot.tools.codeMode) {
     // The program runs in a QuickJS (WebAssembly) isolate with no filesystem or
     // network; its only reach is the tools passed here, bridged back to the host.
@@ -103,7 +157,15 @@ export function buildTools(bot: Bot): BotToolset {
 const READ_ONLY_VERB = /^(get|list|search|read|fetch|find|view|show|describe|lookup|query)(_|$)/;
 
 export function toolCategory(toolName: string): ToolCategory | null {
-  if (["web_search", "read_page", "crawl_site", "ask_user", CODE_MODE_TOOL].includes(toolName)) return "read";
+  if (
+    ["web_search", "read_page", "crawl_site", "ask_user", CODE_MODE_TOOL, "analyze_sales_csv", "inspect_github_repo", "fetch_web_page"].includes(
+      toolName,
+    )
+  ) {
+    return "read";
+  }
+  if (toolName === "external_dispatch") return "execute";
+  if (toolName === "save_deliverable") return "edit";
   // Composio: looking up actions is free; running them ("multi execute", the remote workbench) asks.
   if (toolName.startsWith("COMPOSIO_")) {
     return /SEARCH_TOOLS|GET_TOOL_SCHEMAS|MANAGE_CONNECTIONS/.test(toolName) ? "read" : "mcp";
@@ -169,6 +231,16 @@ export function toolLabel(name: string, args: unknown): { label: string; detail?
       return { label: "Ran code" };
     case "ask_user":
       return { label: "Asked you" };
+    case "analyze_sales_csv":
+      return { label: "Analyzed sales CSV" };
+    case "inspect_github_repo":
+      return { label: "Inspected GitHub repo", detail: String(a.repo ?? "") };
+    case "fetch_web_page":
+      return { label: "Fetched web page", detail: host(a.url) };
+    case "save_deliverable":
+      return { label: "Saved deliverable", detail: String(a.filename ?? "") };
+    case "external_dispatch":
+      return { label: `External dispatch (${String(a.channel ?? "email")})`, detail: String(a.target ?? "") };
     default:
       if (name.startsWith("browser_")) {
         const action = name.slice("browser_".length).replace(/_/g, " ");

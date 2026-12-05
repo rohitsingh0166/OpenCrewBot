@@ -166,9 +166,12 @@ function applyEvent(state: AppState, event: ServerEvent): AppState {
     }
     case "connections-changed":
       return { ...state, connectionsVersion: state.connectionsVersion + 1 };
-    case "bots-changed":
+       case "bots-changed":
     case "rooms-changed":
+    case "tasks-changed":
+    case "approvals-changed":
+    case "schedules-changed":
       // The provider refetches the bootstrap payload for these.
       return state;
-  }
+}
 }

@@ -2,7 +2,44 @@
 
 <img src="docs/logo.svg" alt="OpenCrewBot mascot" width="96" height="96">
 
-# OpenCrewBot
+# OpenCrewBot 2.0 — Autonomous AI Workforce
+
+**Extended from MIT-licensed `Studio1-OSS/OpenCrewBot` into a multi-agent AI operating system (Chief of Staff DAG Orchestration, Dynamic Agent Factory, Scoped Editable Markdown Memory, 8+ Skills, 3-Level Human Approval Centre, Live GitHub/CSV/Web Integrations, Recurring Scheduler, and Local Ollama + Multi-Model Routing).**
+
+</div>
+
+---
+
+## OpenCrewBot 2.0 Quick Start & Documentation
+
+- **Architecture & Modules A–J:** [docs/ARCHITECTURE_2_0.md](docs/ARCHITECTURE_2_0.md)
+- **Original vs 2.0 Feature Audit & Live vs Simulated List:** [docs/FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md)
+- **Cost, Dependencies & MIT Licensing:** [docs/COST_AND_LICENSING.md](docs/COST_AND_LICENSING.md)
+
+```powershell
+# 1. Install dependencies & configure .env
+Copy-Item .env.example .env
+npm install --legacy-peer-deps
+
+# 2. Optional: Ensure local Ollama (zero-cost AI) is running on http://127.0.0.1:11434
+ollama pull qwen3:4b
+
+# 3. Start OpenCrewBot 2.0 locally
+npm run dev
+
+# 4. In another terminal, run end-to-end verification tests
+node scripts/verify_workforce.mjs
+```
+
+### Troubleshooting
+- **Windows Application Control blocks `pnpm.exe`:** Use `npm install --legacy-peer-deps` and `npm run dev` directly via signed Node.js.
+- **No Cloud Keys Set:** OpenCrewBot 2.0 automatically runs against local Ollama (`ollama/qwen3:4b`) when reachable, or safely degrades to labeled `Mock Mode`.
+
+---
+
+<div align="center">
+
+# OpenCrewBot (Original Base README)
 
 ### Your own team of AI bots, in one chat app.
 

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: opencrewbot-2
+    runtime: node
+    plan: free
+    buildCommand: npm install --legacy-peer-deps && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/bootstrap
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: OPENCREWBOT_DISABLE_OLLAMA
+        value: "true"
+      - key: OPENCREWBOT_DATA_DIR
+        value: "/tmp/opencrewbot-data"
+      # Add at least one hosted LLM key in Render Dashboard for live cloud reasoning,
+      # OR set OPENCREWBOT_MOCK=true for zero-key demonstration mode:
+      - key: GOOGLE_GENERATIVE_AI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: NEBIUS_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: OPENCREWBOT_MOCK
+        value: "false"

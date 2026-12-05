@@ -38,12 +38,12 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
           aria-label={`Color ${c}`}
           onClick={() => onChange(c)}
           className={clsx(
-            "flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110",
-            value === c && "ring-2 ring-white ring-offset-2 ring-offset-side",
+            "flex h-7 w-7 items-center justify-center rounded-full border border-line transition-transform hover:scale-110",
+            value === c && "ring-2 ring-ink ring-offset-2 ring-offset-side",
           )}
           style={{ background: c }}
         >
-          {value === c && <Check size={14} className={c === "#f4f4f4" ? "text-black" : "text-white"} />}
+          {value === c && <Check size={14} className={c === "#f4f4f4" ? "text-slate-900" : "text-white"} />}
         </button>
       ))}
     </div>
@@ -53,7 +53,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
 /** Create or edit a bot. In edit mode the save bar appears only once something changes. */
 export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => void }) {
   const { state, open, toast } = useApp();
-  const defaultModel = state.models.find((m) => m.id === "MiniMaxAI/MiniMax-M3")?.id ?? state.models[0]?.id ?? "MiniMaxAI/MiniMax-M3";
+  const defaultModel = state.models[0]?.id ?? "ollama/qwen3:4b";
   const [initial, setInitial] = useState<BotInput>(() => (bot ? { ...bot } : blankBot(defaultModel)));
   const [form, setForm] = useState<BotInput>(initial);
   const [saving, setSaving] = useState(false);
@@ -187,8 +187,9 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
             value={form.approval}
             onChange={(v) => set("approval", v)}
             options={[
-              { value: "ask", label: "Ask first", hint: "Browser actions wait for your OK." },
-              { value: "full", label: "Full access", hint: "Acts without asking." },
+              { value: "ask", label: "Ask first", hint: "Every sensitive or external action asks." },
+              { value: "controlled", label: "Controlled", hint: "Reads & workspace OK; external asks." },
+              { value: "full", label: "Full access", hint: "Acts autonomously without asking." },
             ]}
           />
         </Field>

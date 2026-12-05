@@ -3,15 +3,18 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Bot, BotInput, ChatMessage, ConversationId, ConversationSummary, Room, RoomInput } from "@/lib/shared/types";
-import { DATA_DIR } from "./config";
+import { DATA_DIR, isMock, keys } from "./config";
 import { InputError } from "./errors";
 import * as store from "./db";
 import { publish } from "./bus";
 import { DEFAULT_MODEL } from "./models";
+import { warmOllamaModel } from "./ollama-model";
 import { deleteWorkspace, writeMemory } from "./memory-files";
 import { forgetConversation, resetBot, runTurn, runningBots, stopConversation } from "./runtime";
 import { messagePreview } from "@/lib/shared/preview";
 import { roomConversationId, runRoom } from "./rooms";
+import { recoverInterruptedTasks } from "./orchestrator";
+import { startSchedulerDaemon } from "./scheduler";
 
 export { InputError };
 
@@ -22,9 +25,29 @@ const g = globalThis as unknown as { __opencrewbotBoot?: Promise<void> };
 export function boot(): Promise<void> {
   g.__opencrewbotBoot ??= (async () => {
     await sweepInterrupted();
+    await recoverInterruptedTasks();
+    startSchedulerDaemon();
     await seed();
+    await migrateLegacyStarterBots();
+    if (!isMock() && keys.ollama()) void warmOllamaModel(DEFAULT_MODEL);
   })();
   return g.__opencrewbotBoot;
+}
+
+/** Migrate pre-2.0 starter bots pointing to unconfigured Nebius/CodeMode onto local Ollama cleanly. */
+async function migrateLegacyStarterBots() {
+  if (keys.nebius() || isMock()) return;
+  const bots = await store.listBots();
+  for (const b of bots) {
+    const isLegacyModel = b.model === "MiniMaxAI/MiniMax-M3";
+    const isScoutCode = b.name === "Scout" && b.tools.codeMode;
+    if (!isLegacyModel && !isScoutCode) continue;
+    await store.saveBot({
+      ...b,
+      model: isLegacyModel ? DEFAULT_MODEL : b.model,
+      tools: isScoutCode ? { ...b.tools, codeMode: false } : b.tools,
+    });
+  }
 }
 
 /** A turn that was streaming when the server stopped can't resume. Say so. */
@@ -55,7 +78,7 @@ async function seed() {
     emoji: "🔭",
     color: "#2f7df6",
     model: DEFAULT_MODEL,
-    tools: { ...tools, codeMode: true },
+    tools,
     approval: "ask",
     pinned: true,
   });

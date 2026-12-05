@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { MoreHorizontal, PanelLeft, Pin, Plug, Plus, Search, Settings, X } from "lucide-react";
+import { Briefcase, MoreHorizontal, PanelLeft, Pin, Plug, Plus, Search, Settings, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { timeLabel } from "@/lib/client/format";
@@ -204,7 +204,7 @@ function SidebarFooter() {
 }
 
 export function Sidebar() {
-  const { state, setPanel, setSidebarOpen } = useApp();
+  const { state, setPanel, setSidebarOpen, workforceOpen, setWorkforceOpen } = useApp();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [newMenu, setNewMenu] = useState(false);
@@ -232,7 +232,22 @@ export function Sidebar() {
 
   return (
     <nav aria-label="Bots and rooms" className="flex h-full w-full flex-col bg-side">
-      <header className="flex h-16 shrink-0 items-center justify-end gap-1.5 px-3">
+      <div className="px-3 pt-3 pb-1">
+        <button
+          onClick={() => setWorkforceOpen(true)}
+          className={clsx(
+            "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[13px] font-semibold transition-colors",
+            workforceOpen
+              ? "border-accent bg-accent-soft text-accent"
+              : "border-line bg-raised text-ink shadow-2xs hover:border-line-strong hover:bg-hover",
+          )}
+        >
+          <Briefcase size={15} className={workforceOpen ? "text-accent" : "text-mute"} />
+          <span>Workforce Operations</span>
+          <span className="ml-auto rounded-md border border-line bg-side px-1.5 py-0.5 text-[10px] font-medium text-mute">Hub</span>
+        </button>
+      </div>
+      <header className="flex h-12 shrink-0 items-center justify-end gap-1.5 px-3">
         <IconButton label="Hide sidebar" onClick={() => setSidebarOpen(false)} className="mr-auto hidden md:inline-flex">
           <PanelLeft size={18} />
         </IconButton>
@@ -264,8 +279,8 @@ export function Sidebar() {
       </header>
 
       <div className="flex flex-col items-center pt-1 pb-5">
-        <Mascot color="#f4f4f4" size={60} />
-        <span className="mt-2 text-[14px] font-medium">OpenCrewBot</span>
+        <Mascot color="#1e293b" size={60} />
+        <span className="mt-2 text-[14px] font-semibold text-ink">OpenCrewBot</span>
       </div>
 
       {searching && (

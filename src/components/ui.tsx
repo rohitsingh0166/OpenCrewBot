@@ -10,7 +10,7 @@ import { useEffect, useId, type ButtonHTMLAttributes, type ReactNode } from "rea
 /** The OpenCrewBot mascot: a colored blob with a face. Every bot gets one in its color. */
 export function Mascot({ color, size = 40, className, asleep = false }: { color: string; size?: number; className?: string; asleep?: boolean }) {
   const light = isLight(color);
-  const face = light ? "#161616" : "#101010";
+  const face = light ? "#0f172a" : "#ffffff";
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className={className}>
       <path d="M20 2.5c9.9 0 17.5 7.4 17.5 17.1 0 10-7.7 17.9-17.5 17.9S2.5 29.6 2.5 19.6C2.5 9.9 10.1 2.5 20 2.5z" fill={color} />
@@ -85,9 +85,9 @@ export function Button({
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40",
         size === "sm" ? "h-8 px-3.5 text-[13px]" : "h-9 px-4 text-sm",
         variant === "primary" && "bg-accent text-accent-ink hover:bg-accent-hover",
-        variant === "secondary" && "bg-raised-2 text-ink hover:bg-[#2f2f2f]",
+        variant === "secondary" && "border border-line bg-raised text-ink hover:bg-raised-2",
         variant === "ghost" && "text-mute hover:bg-hover hover:text-ink",
-        variant === "danger" && "bg-danger-soft text-danger hover:bg-[rgb(242_97_93/0.2)]",
+        variant === "danger" && "bg-danger-soft text-danger hover:bg-red-100",
         className,
       )}
     />
@@ -140,10 +140,10 @@ export function Toggle({
         onClick={() => onChange(!checked)}
         className={clsx(
           "relative mt-0.5 h-[22px] w-[38px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-          checked ? "bg-accent" : "bg-[#3a3a3a]",
+          checked ? "bg-accent" : "bg-line-strong",
         )}
       >
-        <span className={clsx("absolute top-[3px] left-[3px] h-4 w-4 rounded-full bg-white transition-transform", checked && "translate-x-4")} />
+        <span className={clsx("absolute top-[3px] left-[3px] h-4 w-4 rounded-full bg-white shadow-xs transition-transform", checked && "translate-x-4")} />
       </button>
     </div>
   );

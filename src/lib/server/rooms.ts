@@ -58,7 +58,7 @@ function roomPrompt(room: Room, bot: Bot, members: Bot[], lines: string[], hando
     handoff
       ? `A teammate @mentioned you. Do the part they asked of you, as ${bot.name}.`
       : `Reply to the latest message as ${bot.name}.`,
-    "Add only your part; don't repeat what teammates already said. To hand something to a teammate, @mention their handle.",
+    "Add only your part; don't repeat what teammates already said. Challenge weak assumptions, verify numbers, or @mention a teammate to hand off the next step.",
   ].join("\n\n");
 }
 

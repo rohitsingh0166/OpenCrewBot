@@ -2,7 +2,16 @@
 // its own store (mastra.db) for each bot's model-facing thread history.
 import { createClient, type Client } from "@libsql/client";
 import { APP_DB_URL } from "./config";
-import type { Bot, ChatMessage, ConversationId, Room } from "@/lib/shared/types";
+import type {
+  ApprovalRecord,
+  Bot,
+  ChatMessage,
+  ConversationId,
+  Room,
+  ScheduleWorkflow,
+  SkillDefinition,
+  TaskRun,
+} from "@/lib/shared/types";
 
 // Cached across hot reloads, together with the file it points at, so a
 // changed database path opens a fresh connection instead of reusing one
@@ -10,7 +19,7 @@ import type { Bot, ChatMessage, ConversationId, Room } from "@/lib/shared/types"
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
 
 /** Bump when a table is added, so a hot-reloaded server re-runs the CREATE statements. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 async function open(): Promise<Client> {
   const db = createClient({ url: APP_DB_URL });
@@ -31,6 +40,11 @@ async function open(): Promise<Client> {
         generation INTEGER NOT NULL DEFAULT 0,
         last_read_at TEXT
       )`,
+      "CREATE TABLE IF NOT EXISTS task_runs (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS schedules (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS skills (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS audit_logs (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL)",
     ],
     "write",
   );
@@ -193,4 +207,96 @@ export async function bumpGeneration(conversationId: ConversationId): Promise<nu
     args: [conversationId],
   });
   return conversationGeneration(conversationId);
+}
+
+// ── tasks, approvals, schedules, skills, audit logs ──────────────────────
+
+export async function listTasks(limit = 50): Promise<TaskRun[]> {
+  const rows = await (await db()).execute({ sql: "SELECT data FROM task_runs ORDER BY created_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as TaskRun);
+}
+
+export async function getTask(id: string): Promise<TaskRun | null> {
+  const rows = await (await db()).execute({ sql: "SELECT data FROM task_runs WHERE id = ?", args: [id] });
+  return rows.rows[0] ? (JSON.parse(String(rows.rows[0].data)) as TaskRun) : null;
+}
+
+export async function saveTask(task: TaskRun): Promise<void> {
+  await (await db()).execute({
+    sql: "INSERT INTO task_runs (id, created_at, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+    args: [task.id, task.createdAt, JSON.stringify(task)],
+  });
+}
+
+export async function listApprovals(limit = 100): Promise<ApprovalRecord[]> {
+  const rows = await (await db()).execute({ sql: "SELECT data FROM approvals ORDER BY created_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as ApprovalRecord);
+}
+
+export async function getApproval(id: string): Promise<ApprovalRecord | null> {
+  const rows = await (await db()).execute({ sql: "SELECT data FROM approvals WHERE id = ?", args: [id] });
+  return rows.rows[0] ? (JSON.parse(String(rows.rows[0].data)) as ApprovalRecord) : null;
+}
+
+export async function saveApproval(record: ApprovalRecord): Promise<void> {
+  await (await db()).execute({
+    sql: "INSERT INTO approvals (id, created_at, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+    args: [record.id, record.createdAt, JSON.stringify(record)],
+  });
+}
+
+export async function listSchedules(): Promise<ScheduleWorkflow[]> {
+  const rows = await (await db()).execute("SELECT data FROM schedules ORDER BY created_at DESC");
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as ScheduleWorkflow);
+}
+
+export async function getSchedule(id: string): Promise<ScheduleWorkflow | null> {
+  const rows = await (await db()).execute({ sql: "SELECT data FROM schedules WHERE id = ?", args: [id] });
+  return rows.rows[0] ? (JSON.parse(String(rows.rows[0].data)) as ScheduleWorkflow) : null;
+}
+
+export async function saveSchedule(s: ScheduleWorkflow, createdAt = new Date().toISOString()): Promise<void> {
+  await (await db()).execute({
+    sql: "INSERT INTO schedules (id, created_at, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+    args: [s.id, createdAt, JSON.stringify(s)],
+  });
+}
+
+export async function deleteScheduleRow(id: string): Promise<void> {
+  await (await db()).execute({ sql: "DELETE FROM schedules WHERE id = ?", args: [id] });
+}
+
+export async function listStoredSkills(): Promise<SkillDefinition[]> {
+  const rows = await (await db()).execute("SELECT data FROM skills");
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as SkillDefinition);
+}
+
+export async function saveSkill(skill: SkillDefinition): Promise<void> {
+  await (await db()).execute({
+    sql: "INSERT INTO skills (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+    args: [skill.id, JSON.stringify(skill)],
+  });
+}
+
+export interface AuditEntry {
+  id: string;
+  createdAt: string;
+  actor: string;
+  action: string;
+  status: string;
+  detail: string;
+}
+
+export async function appendAuditLog(entry: Omit<AuditEntry, "id" | "createdAt">): Promise<void> {
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const full: AuditEntry = { id, createdAt: new Date().toISOString(), ...entry };
+  await (await db()).execute({
+    sql: "INSERT INTO audit_logs (id, created_at, data) VALUES (?, ?, ?)",
+    args: [id, full.createdAt, JSON.stringify(full)],
+  });
+}
+
+export async function listAuditLogs(limit = 100): Promise<AuditEntry[]> {
+  const rows = await (await db()).execute({ sql: "SELECT data FROM audit_logs ORDER BY created_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as AuditEntry);
 }
